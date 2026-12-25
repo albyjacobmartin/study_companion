@@ -1,6 +1,6 @@
 .env
 .streamlit/secrets.toml
-chroma_db/
+*.pdf
 .venv/
 __pycache__/
 *.pyc

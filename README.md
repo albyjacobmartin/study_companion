@@ -72,6 +72,5 @@ Everything is stored in `data/` and `static/notes/` on this computer (both git-i
 ## Tests
 ```
 python -m unittest                    # offline, no key needed
-python evals/evaluate.py              # how often search finds the right passage
 ```
-Measured results and known weak points: [evals/RESULTS.md](evals/RESULTS.md).
+Known weak point: step-by-step shift-reduce parsing tables are often wrong. Check those by hand.

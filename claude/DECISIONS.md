@@ -50,10 +50,10 @@ The user asked to improve the project without limits. These points differ from t
 |---|---|---|---|
 | Learner profile | None | Mastery per topic, quiz results, flashcards, exam plan | The problem statement asks for a personalized companion |
 | Subjects | One per session, "Clear notes" | Several, stored on disk; notes managed on the Notes page | A refresh lost the chat |
-| Language model | lightning-30b | super-vl-120b, with qwen4-35b as automatic backup, one key each | More worked problems right (evals/RESULTS.md) |
+| Language model | lightning-30b | super-vl-120b, with qwen4-35b as automatic backup, one key each | More worked problems right |
 | Search | Hosted embeddings only | Keywords plus NVIDIA embeddings; keywords alone while those are down (user, 2026-12-25: only NVIDIA models, none on the computer) | The hosted embeddings did not respond in any test on 2026-12-25 |
 | Practice | Hint and answer hidden | Also takes the student's answer and marks it | Shows what the student knows |
-| Files | app.py, rag.py, prompts.py | app.py, companion/, views/, evals/, tests/ | The three files grew too large |
+| Files | app.py, rag.py, prompts.py | app.py, companion/, views/, tests/ | The three files grew too large |
 | Storage | ChromaDB (`chroma_db/`) | ChromaDB for vectors, SQLite for the rest (`data/`) | `chroma_db/` is no longer used |
 | Network | Any computer on the network could open the app | Only with `APP_PASSWORD`, or only this computer | The notes are private |
 | Look | Streamlit's default | Notion style: cover, icon, page tree, tables (user, 2026-12-25) | The default looked plain |

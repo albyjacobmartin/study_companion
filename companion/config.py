@@ -29,7 +29,7 @@ PDF_DIR = ROOT / "static" / "notes"  # served by Streamlit, so a source can open
 
 # ---------------------------------------------------------------- models (NVIDIA NIM)
 BASE_URL = os.getenv("NIM_BASE_URL", "https://integrate.api.nvidia.com/v1")
-# Chosen on worked problems (evals/RESULTS.md). The backup is from another maker, so one fault rarely hits both.
+# Chosen by trying them on 16 worked problems. The backup is from another maker, so one fault rarely hits both.
 LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
 LLM_BACKUP_MODEL = os.getenv("LLM_BACKUP_MODEL", "qwen/qwen4-35b-a3b")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b")

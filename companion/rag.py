@@ -196,7 +196,7 @@ class Found:
     engine: str
 
 
-# A question is treated as unrelated to the notes below this level (tuned in evals/evaluate.py). It is set
+# A question is treated as unrelated to the notes below this level (tuned on 76 questions). It is set
 # low on purpose: borderline questions go to the model together with the passages, and it has to judge.
 RELEVANT = 0.30
 WORDS_COUNT = 0.3

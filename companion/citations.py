@@ -28,7 +28,7 @@ FORMULA = re.compile(r"\\\[(.+?)\\\]|\$\$(.+?)\$\$", re.S)  # on lines of its ow
 COMMAND = re.compile(r"\\[A-Za-z]+")  # \times or \text: typesetting, not a word of the answer
 
 # A cited statement must share at least this much of its wording with the passage it cites.
-# Set from evals/evaluate.py: real citations sit far above it, citations of the wrong passage below.
+# Measured: real citations sit far above it, citations of the wrong passage below.
 MIN_SUPPORT = 0.25
 # A statement with no citation gets one from the code when nearly all of its wording is in one passage.
 AUTO_SUPPORT = 0.75

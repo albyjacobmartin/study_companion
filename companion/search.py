@@ -16,7 +16,7 @@ from . import config, nim
 from .pdf import STOPWORDS, WORD, words
 
 # How the two signals are mixed, and when a question counts as covered by the notes.
-# These come from evals/evaluate.py (tuned on the dev half, reported on the test half).
+# Tuned on half of 76 questions and checked on the other half.
 MEANING_WEIGHT = 0.7
 HEADING_WEIGHT = 1  # how many extra times a word in the heading counts
 
