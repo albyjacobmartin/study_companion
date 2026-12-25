@@ -35,13 +35,10 @@ class Student:
 def student(subject_id):
     store = rag.store()
     topics, attempts, reviews = store.topics(subject_id), store.attempts(subject_id), store.reviews(subject_id)
-    sizes = {}
-    for chunk in store.chunks(subject_id):
-        sizes[chunk["topic_id"]] = sizes.get(chunk["topic_id"], 0) + len(chunk["text"])
     subject = store.subject(subject_id)
     exam = date.fromisoformat(subject["exam_date"]) if subject["exam_date"] else None
     known = learner.mastery(topics, attempts, reviews, time.time())
-    return Student(topics, sizes, known, attempts, reviews, {**DEFAULT_PROFILE, **store.get("profile", {})}, exam)
+    return Student(topics, store.topic_sizes(subject_id), known, attempts, reviews, {**DEFAULT_PROFILE, **store.get("profile", {})}, exam)
 
 
 # ---------------------------------------------------------------- questions and answers

@@ -1,7 +1,7 @@
 """Notes: add and remove PDFs, manage subjects, and set how explanations should sound."""
 import streamlit as st
 
-from companion import rag, search, tutor
+from companion import rag, tutor
 from views import common
 
 subject = common.current_subject()
@@ -21,7 +21,7 @@ links = common.file_links(subject_id)
 def confirm_file(file):
     st.write(f"“{common.plain(file['name'])}” and its topics will be removed. Your answers stay in your history. The original PDF on your computer is not touched.")
     if st.button("Remove notes", type="primary"):
-        rag.remove_file(subject_id, file)
+        rag.remove_file(file)
         st.rerun()
 
 
@@ -71,15 +71,3 @@ with subject_tab:
                 st.warning(str(exc))
     if st.button("Delete this subject", type="tertiary", icon=":material/delete:"):
         confirm_subject()
-
-    with st.expander("How search works right now", key="search-status"):
-        label, _ = rag.engine(subject_id)
-        st.write(f"In use: **{label}**.")
-        problem = rag.hosted_status()
-        if problem:
-            st.write("NVIDIA's embedding service is not answering, so search uses keywords. It switches back by itself.")
-            st.code(problem.detail[:300], language=None, wrap_lines=True)
-            if st.button("Try NVIDIA again now"):
-                search.hosted.down_until = 0
-                common.improve_search(subject_id)
-                st.toast("Trying again in the background")

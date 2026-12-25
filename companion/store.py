@@ -1,6 +1,4 @@
 """Everything the companion remembers, in one SQLite file: notes, chats, practice results, flashcards.
-
-Vectors live in ChromaDB (see rag.py) and can always be rebuilt from here.
 """
 import json
 import sqlite3
@@ -154,7 +152,7 @@ class Store:
     def save_document(self, subject_id, name, sha, doc):
         """Add or replace a file in one transaction. Topics that still exist keep their id, and so their progress.
 
-        A replaced file keeps its place in the subject. Returns (file id, chunk ids that no longer exist).
+        A replaced file keeps its place in the subject. Returns the file id.
         """
         with self._db(write=True) as db:
             old = db.execute("SELECT id FROM files WHERE subject_id = ? AND name = ?", (subject_id, name)).fetchone()
@@ -167,7 +165,6 @@ class Store:
                     "INSERT INTO files(sha, title, unreadable, added, subject_id, name) VALUES(?, ?, ?, ?, ?, ?)",
                     (*values, time.time(), subject_id, name),
                 ).lastrowid
-            removed = [row["id"] for row in db.execute("SELECT id FROM chunks WHERE file_id = ?", (file_id,))]
             db.execute("DELETE FROM chunks WHERE file_id = ?", (file_id,))
             db.execute("DELETE FROM pages WHERE file_id = ?", (file_id,))
             known = {}  # {title: ids in reading order}, because two topics can have the same title
@@ -191,13 +188,10 @@ class Store:
                 "INSERT INTO chunks(subject_id, file_id, topic_id, page, start, end, section, text) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
                 [(subject_id, file_id, topic_ids[c.topic], c.page, c.start, c.end, c.section, c.text) for c in doc.chunks],
             )
-        return file_id, removed
+        return file_id
 
     def delete_file(self, file_id):
-        """Returns the chunk ids that were removed."""
-        removed = [row["id"] for row in self._all("SELECT id FROM chunks WHERE file_id = ?", file_id)]
         self._run("DELETE FROM files WHERE id = ?", file_id)
-        return removed
 
     def sha_in_use(self, sha):
         return bool(self._one("SELECT 1 AS yes FROM files WHERE sha = ? LIMIT 1", sha))
@@ -217,6 +211,11 @@ class Store:
             subject_id,
         )
         return [row for row in rows if topic_id is None or row["topic_id"] == topic_id]
+
+    def topic_sizes(self, subject_id):
+        """{topic id: characters of notes}"""
+        rows = self._all("SELECT topic_id, sum(length(text)) AS size FROM chunks WHERE subject_id = ? GROUP BY topic_id", subject_id)
+        return {row["topic_id"]: row["size"] for row in rows}
 
     def page_text(self, file_id, number):
         row = self._one("SELECT text FROM pages WHERE file_id = ? AND number = ?", file_id, number)

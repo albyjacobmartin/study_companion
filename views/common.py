@@ -8,7 +8,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from companion import citations, nim, rag, search
+from companion import citations, nim, rag
 from companion.pdf import UnreadablePDF, bare_title
 
 
@@ -84,7 +84,7 @@ class Job(threading.Thread):
     def __init__(self, work, about):
         super().__init__(daemon=True)
         self.work, self.about = work, about
-        self.text, self.lines, self.progress = "", [], None  # what to show meanwhile
+        self.text, self.lines = "", []  # what to show meanwhile
         self.result, self.error = None, None
 
     def run(self):
@@ -269,21 +269,16 @@ def _index(job, subject_id, files):
             clean = False
             pages = f"Page {added.unreadable[0]}" if len(added.unreadable) == 1 else f"Pages {', '.join(map(str, added.unreadable[:12]))}"
             job.lines.append(f":orange[:material/warning:] {pages} could not be read (probably scanned), so nothing from there will show up in answers.")
-    if saved:
-        improve_search(subject_id)
     return saved, clean
 
 
 def _show_indexing(job):
     with st.status("Reading your notes", expanded=True) as status:
-        lines, bar = st.empty(), st.empty()
+        lines = st.empty()
         while job.is_alive():
             status.update(label=job.text or "Reading your notes", expanded=True)  # it closes itself on every update without this
             lines.markdown("\n\n".join(job.lines))
-            if job.progress is not None:
-                bar.progress(job.progress)
             job.join(0.15)
-        bar.empty()
         lines.markdown("\n\n".join(job.lines))
         saved, clean = job.result or (0, False)
         status.update(label="Your notes are ready" if saved else "No notes were added", expanded=True, state="complete" if saved else "error")
@@ -295,23 +290,3 @@ def _show_indexing(job):
         time.sleep(0.6)  # long enough to see that it worked
         st.rerun()
     st.button("Continue" if saved else "Choose another file", type="primary", on_click=end_job, args=("notes",))
-
-
-_improving = set()
-
-
-def improve_search(subject_id):
-    """Fill in missing vectors in the background, so nobody waits for a slow or broken service."""
-    if subject_id in _improving:
-        return
-    _improving.add(subject_id)
-
-    def work():
-        try:
-            if search.hosted.available():
-                rag.build_vectors(subject_id, search.hosted)
-        except Exception:
-            pass  # the embedder remembers the problem; search carries on with keywords
-        _improving.discard(subject_id)
-
-    threading.Thread(target=work, daemon=True).start()

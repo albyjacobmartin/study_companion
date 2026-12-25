@@ -157,14 +157,14 @@ class NotesTest(StoreTest):
         self.assertEqual(len(set(versions[:3])), 3, "the same number of chunks must still count as a change")
         self.assertNotEqual(versions[3], versions[2])
 
-    def test_save_and_delete_report_the_chunks_that_are_gone(self):
+    def test_a_new_version_gets_new_chunks_and_deleting_removes_them(self):
         self.store.save_document(self.physics, "notes.pdf", "a", document("1. Ohm's Law", "2. Power"))
         old = [c["id"] for c in self.store.chunks(self.physics)]
-        file_id, removed = self.store.save_document(self.physics, "notes.pdf", "b", document("1. Ohm's Law"))
-        self.assertEqual(removed, old)
+        file_id = self.store.save_document(self.physics, "notes.pdf", "b", document("1. Ohm's Law"))
         new = [c["id"] for c in self.store.chunks(self.physics)]
-        self.assertFalse(set(new) & set(old), "ids are never used again, or old vectors would answer for new text")
-        self.assertEqual(self.store.delete_file(file_id), new)
+        self.assertFalse(set(new) & set(old), "ids are never used again, or a cached index would answer for new text")
+        self.assertEqual(self.store.topic_sizes(self.physics), {c["topic_id"]: len(c["text"]) for c in self.store.chunks(self.physics)})
+        self.store.delete_file(file_id)
         self.assertEqual(self.store.chunks(self.physics), [])
 
 

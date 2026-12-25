@@ -10,7 +10,6 @@ from views import common
 
 subject = common.need_notes()
 subject_id, store = subject["id"], rag.store()
-common.improve_search(subject_id)
 me = tutor.student(subject_id)
 labels = common.topic_label(me.topics)
 

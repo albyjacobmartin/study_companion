@@ -1,10 +1,10 @@
-"""The NVIDIA client: clear errors, one retry, a backup model, JSON repair and embeddings."""
+"""The NVIDIA client: clear errors, one retry, a backup model and JSON repair."""
 import json
 import os
 import time
 import unittest
 
-from tests.helpers import CompanionTest, breaks_off, degraded, http, offline, say, status, times_out, vectors
+from tests.helpers import CompanionTest, breaks_off, degraded, http, offline, say, status, times_out
 
 from companion import config, nim
 
@@ -55,7 +55,7 @@ class ErrorTest(CompanionTest):
             os.environ.pop("NVIDIA_LLM_API_KEY", None)
             file.write_text('# keys\nNVIDIA_LLM_API_KEY="nvapi-new"\nNVIDIA_API_KEY=other\n', encoding=encoding)
             config.load_env(file)
-            self.assertEqual((nim.api_key("LLM"), nim.api_key("EMBED")), ("nvapi-new", "test-key"), encoding)
+            self.assertEqual((nim.api_key("LLM"), nim.api_key("BACKUP")), ("nvapi-new", "test-key"), encoding)
 
     def test_an_unknown_error_is_still_explained(self):
         error = nim.classify(RuntimeError("strange"))
@@ -72,7 +72,7 @@ class ChatTest(CompanionTest):
         self.assertEqual("".join(pieces), "A handle matches the body of a production.")
         self.assertEqual(reply.text, "".join(pieces))
         self.assertEqual(self.nvidia.models, [MAIN])
-        self.assertFalse(reply.used_backup)
+        self.assertEqual(reply.model, config.LLM_MODEL)
         self.assertFalse(reply.cut_short)
 
     def test_request_settings(self):
@@ -100,7 +100,7 @@ class ChatTest(CompanionTest):
         reply = nim.Reply(HELLO)
         self.assertEqual("".join(reply), "From the backup.")
         self.assertEqual(self.nvidia.models, [MAIN, MAIN, BACKUP])
-        self.assertTrue(reply.used_backup)
+        self.assertEqual(reply.model, config.LLM_BACKUP_MODEL)
 
     def test_the_next_question_goes_straight_to_the_backup(self):
         self.nvidia.chat = [times_out(), say("One."), say("Two.")]
@@ -273,41 +273,3 @@ class JsonTest(CompanionTest):
         self.assertEqual(len(self.nvidia.requests), 3)
 
 
-class EmbedTest(CompanionTest):
-    def test_vectors_come_back_in_the_order_of_the_texts(self):
-        self.nvidia.embeddings = [vectors()]
-        self.assertEqual([v[0] for v in nim.embed(["a", "b", "c"], "passage")], [1.0, 2.0, 3.0])
-
-    def test_batches_and_input_type(self):
-        self.nvidia.embeddings = lambda body: vectors()
-        self.assertEqual(len(nim.embed(["text"] * 40, "passage")), 40)
-        nim.embed(["question"], "query")
-        self.assertEqual([len(body["input"]) for body in self.nvidia.embed_requests], [16, 16, 8, 1])
-        self.assertEqual([body["input_type"] for body in self.nvidia.embed_requests], ["passage"] * 3 + ["query"])
-
-    def test_an_outage_never_changes_the_request(self):
-        """One passing outage used to switch the app to a worse request shape until it was restarted."""
-        for name, step in (("degraded", degraded()), ("timeout", times_out()), ("offline", offline()), ("busy", status(429)), ("server error", status(500))):
-            with self.subTest(name):
-                self.nvidia.embed_requests.clear()
-                self.nvidia.embeddings = [step, vectors()]
-                with self.assertRaises(nim.ModelError) as caught:
-                    nim.embed(["a"], "query")
-                self.assertNotEqual(caught.exception.kind, "request")
-                self.assertEqual(len(self.nvidia.embed_requests), 1)
-                nim.embed(["a"], "query")
-                self.assertEqual(self.nvidia.embed_requests[-1]["input_type"], "query")
-
-    def test_a_service_that_refuses_input_type_is_remembered(self):
-        self.nvidia.embeddings = [status(422, "input_type is not permitted"), vectors(), vectors()]
-        nim.embed(["a"], "passage")
-        nim.embed(["b"], "passage")
-        self.assertEqual(["input_type" in body for body in self.nvidia.embed_requests], [True, False, False])
-
-    def test_a_request_that_always_fails_changes_nothing(self):
-        self.nvidia.embeddings = [status(400, "too long"), status(400, "too long"), vectors()]
-        with self.assertRaises(nim.ModelError) as caught:
-            nim.embed(["a"], "passage")
-        self.assertEqual(caught.exception.kind, "request")
-        nim.embed(["b"], "passage")
-        self.assertIn("input_type", self.nvidia.embed_requests[-1])

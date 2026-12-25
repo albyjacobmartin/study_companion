@@ -1,8 +1,7 @@
 """Shared test tools. No test uses the network, an API key, the real data folder or a downloaded model.
 
-    CompanionTest   a fresh data folder for every test, with a fake embedder and a fake NVIDIA
+    CompanionTest   a fresh data folder for every test, and a fake NVIDIA
     FakeNvidia      scripted replies and failures, answered to the real openai client
-    FakeEmbedder    turns text into vectors by hashing its words
     make_pdf        a small real PDF from lines of text and their type sizes
 """
 import gc
@@ -13,16 +12,13 @@ import shutil
 import tempfile
 import threading
 import unittest
-import zlib
 from pathlib import Path
 from unittest import mock
 
-import numpy as np
 import openai
 import openai._base_client
 
-from companion import config, nim, rag, search
-from companion.pdf import words
+from companion import config, nim, rag
 
 http = getattr(openai._base_client, "httpx2", None) or openai._base_client.httpx  # depends on the openai version
 RealOpenAI = openai.OpenAI
@@ -63,17 +59,6 @@ def offline(request=None):
     raise http.ConnectError("getaddrinfo failed", request=request)
 
 
-def vectors(size=8):
-    """An embeddings reply with one vector per input, sent out of order as the API is allowed to do."""
-
-    def answer(request):
-        inputs = json.loads(request.content)["input"]
-        rows = [{"object": "embedding", "index": i, "embedding": [float(i + 1)] * size} for i in range(len(inputs))]
-        return http.Response(200, json={"object": "list", "model": "fake", "data": rows[::-1], "usage": {"prompt_tokens": 1, "total_tokens": 1}})
-
-    return answer
-
-
 def _event_stream(pieces, finish, error=None):
     def event(delta, reason=None):
         chunk = {"id": "1", "object": "chat.completion.chunk", "created": 1, "model": "fake",
@@ -95,14 +80,13 @@ def _event_stream(pieces, finish, error=None):
 class FakeNvidia:
     """Plays NVIDIA's part. The real openai client talks to it, so errors look exactly as they do in real life.
 
-    `chat` and `embeddings` are lists of steps, used one per request (say, status, times_out, ...), or a function
-    that gets the request body and returns a step.
+    `chat` is a list of steps, used one per request (say, status, times_out, ...), or a function that gets the
+    request body and returns a step.
     """
 
     def __init__(self):
-        self.chat, self.embeddings = [], []
-        self.requests = []  # bodies of the chat requests, oldest first
-        self.embed_requests = []
+        self.chat = []
+        self.requests = []  # their bodies, oldest first
         self.unexpected = []
         self._lock = threading.Lock()
 
@@ -113,14 +97,12 @@ class FakeNvidia:
 
     def _answer(self, request):
         body = json.loads(request.content)
-        is_chat = request.url.path.endswith("/chat/completions")
         with self._lock:
-            (self.requests if is_chat else self.embed_requests).append(body)
-            script = self.chat if is_chat else self.embeddings
-            if callable(script):
-                step = script(body)
-            elif script:
-                step = script.pop(0)
+            self.requests.append(body)
+            if callable(self.chat):
+                step = self.chat(body)
+            elif self.chat:
+                step = self.chat.pop(0)
             else:
                 self.unexpected.append(request.url.path)
                 step = status(500, "the test did not expect this request")
@@ -132,64 +114,26 @@ class FakeNvidia:
         return [body["model"] for body in self.requests]
 
 
-# ---------------------------------------------------------------- embeddings
-class FakeEmbedder:
-    """Texts that share words get similar vectors. Can be switched off or made to fail part of the way."""
-
-    def __init__(self, label, model, size=256):
-        self.label, self.model, self.size = label, model, size
-        self.up = True
-        self.fail_after = None  # raise once this many texts have been embedded
-        self.problem = None
-        self.passages = 0  # how many passages were embedded so far
-        self.queries = []
-
-    def available(self):
-        return self.up
-
-    def downloaded(self):
-        return True
-
-    def embed(self, texts, kind):
-        if self.fail_after is not None and self.passages + len(texts) > self.fail_after:
-            self.problem = nim.ModelError("down", "scripted failure")
-            raise self.problem
-        self.problem = None
-        if kind == "query":
-            self.queries += texts
-        else:
-            self.passages += len(texts)
-        out = np.zeros((len(texts), self.size), dtype=np.float32)
-        for row, text in zip(out, texts):
-            for word in words(text):
-                row[zlib.crc32(word.encode()) % self.size] += 1
-        return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
-
-
 # ---------------------------------------------------------------- test case
 class CompanionTest(unittest.TestCase):
-    """Every test gets its own empty data folder, a fake NVIDIA and a fake embedder."""
+    """Every test gets its own empty data folder and a fake NVIDIA."""
 
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp(prefix="companion-test-"))
         self.addCleanup(self._remove_folder)
         self.nvidia = FakeNvidia()
-        self.hosted = FakeEmbedder("Hosted (fake)", "fake/hosted")
         self.set(config, "DATA_DIR", self.folder / "data")
         self.set(config, "PDF_DIR", self.folder / "pdfs")
-        self.set(search, "hosted", self.hosted)
         self.set(rag, "_store", None)
-        self.set(rag, "_chroma", None)
         self.set(rag, "_keywords", type(rag._keywords)())
         self.set(nim, "_clients", {})
         self.set(nim, "_resting", {})
-        self.set(nim, "_embed_shape", 0)
         self.set(nim, "RETRY_WAIT", 0.001)
         self.set(nim.openai, "OpenAI", self.nvidia.client)
         keys = mock.patch.dict(os.environ, {"NVIDIA_API_KEY": "test-key"})
         keys.start()
         self.addCleanup(keys.stop)
-        for name in ("NVIDIA_LLM_API_KEY", "NVIDIA_BACKUP_API_KEY", "NVIDIA_EMBED_API_KEY"):
+        for name in ("NVIDIA_LLM_API_KEY", "NVIDIA_BACKUP_API_KEY"):
             os.environ.pop(name, None)  # never the real ones from .env
 
     def set(self, owner, name, value):
@@ -198,20 +142,8 @@ class CompanionTest(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def doCleanups(self):
-        self._close_vectors()  # while rag still points at this test's client
-        return super().doCleanups()
-
     def tearDown(self):
         self.assertEqual(self.nvidia.unexpected, [], "requests to NVIDIA that the test did not expect")
-
-    @staticmethod
-    def _close_vectors():
-        """Windows cannot delete files that ChromaDB still holds open."""
-        if rag._chroma is not None:
-            close = getattr(rag._chroma, "close", None) or rag._chroma._system.stop
-            close()
-            rag._chroma = None
 
     def _remove_folder(self):
         gc.collect()
@@ -221,12 +153,9 @@ class CompanionTest(unittest.TestCase):
     def subject(self, name="Physics"):
         return rag.store().add_subject(name)
 
-    def add_notes(self, subject_id, pages=None, name="notes.pdf", vectors=True):
-        """Index a small PDF, with vectors from the fake embedder."""
-        added = rag.add_pdf(subject_id, name, make_pdf(pages or PHYSICS))
-        if vectors:
-            rag.build_vectors(subject_id, self.hosted)
-        return added
+    def add_notes(self, subject_id, pages=None, name="notes.pdf"):
+        """Index a small PDF."""
+        return rag.add_pdf(subject_id, name, make_pdf(pages or PHYSICS))
 
 
 # ---------------------------------------------------------------- PDFs

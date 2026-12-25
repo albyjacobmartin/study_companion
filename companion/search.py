@@ -1,23 +1,12 @@
-"""Find the passages that answer a question.
-
-Two signals are combined: meaning (embeddings) and exact words (BM25). Embeddings come from NVIDIA.
-While that service is down, keyword search works alone, so a student can always study.
-"""
+"""Keyword search over the notes (BM25). It fixes typos and knows the abbreviations that the notes define."""
 import difflib
 import math
 import re
-import time
 from collections import Counter
 from dataclasses import dataclass
 
-import numpy as np
-
-from . import config, nim
 from .pdf import STOPWORDS, WORD, words
 
-# How the two signals are mixed, and when a question counts as covered by the notes.
-# Tuned on half of 76 questions and checked on the other half.
-MEANING_WEIGHT = 0.7
 HEADING_WEIGHT = 1  # how many extra times a word in the heading counts
 
 
@@ -28,11 +17,9 @@ class Passage:
     topic: int  # topic id
     section: str
     text: str
-    score: float  # 0 to 1, how well it matches
     chunk_ids: tuple = ()
 
 
-# ---------------------------------------------------------------- keyword search
 class Keywords:
     """BM25 over the chunks, plus what the notes teach us about their own vocabulary."""
 
@@ -50,7 +37,7 @@ class Keywords:
 
     def scores(self, query):
         wanted = set(words(query))
-        out = np.zeros(len(self.counts))
+        out = [0.0] * len(self.counts)
         for i, (counts, size) in enumerate(zip(self.counts, self.sizes)):
             norm = self.k1 * (1 - self.b + self.b * size / self.average)
             for word in wanted:
@@ -112,55 +99,3 @@ def _spells(long, short):
     initials = "".join(p if p.isupper() and len(p) > 1 else p[0] for p in parts).lower()
     skipping = "".join(p if p.isupper() and len(p) > 1 else p[0] for p in parts if p.lower() not in ("of", "and", "the", "for", "in"))
     return short.lower() in (initials, skipping.lower())
-
-
-# ---------------------------------------------------------------- embeddings
-def unit(vectors):
-    array = np.asarray(vectors, dtype=np.float32)
-    return array / np.maximum(np.linalg.norm(array, axis=1, keepdims=True), 1e-9)
-
-
-class HostedEmbedder:
-    """NVIDIA's embedding model. After a failure it rests for a while, so students never wait twice."""
-
-    label = "NVIDIA embeddings"
-    REST = 300  # seconds
-
-    def __init__(self):
-        self.down_until = 0.0
-        self.problem = None
-
-    @property
-    def model(self):
-        return config.EMBED_MODEL
-
-    def available(self):
-        return config.USE_HOSTED_EMBEDDINGS and nim.has_key("EMBED") and time.time() >= self.down_until
-
-    def embed(self, texts, kind):
-        try:
-            vectors = unit(nim.embed(texts, kind, timeout=20.0 if kind == "passage" else 6.0))
-            self.problem = None
-            return vectors
-        except nim.ModelError as exc:
-            self.problem, self.down_until = exc, time.time() + self.REST
-            raise
-
-
-hosted = HostedEmbedder()
-
-
-def embedding_text(topic, section, text):
-    """What gets embedded: the passage with its headings, so 'Effects' knows what it is the effect of."""
-    return f"{topic}. {section}\n{text}" if section and section not in topic else f"{topic}\n{text}"
-
-
-# ---------------------------------------------------------------- combining the signals
-def combine(keyword_scores, similarity):
-    """One score per chunk from keyword scores and cosine similarities (either may be None)."""
-    keyword = keyword_scores / max(keyword_scores.max(), 1e-9) if len(keyword_scores) else keyword_scores
-    if similarity is None:
-        return keyword
-    spread = similarity.max() - similarity.min()
-    meaning = (similarity - similarity.min()) / spread if spread > 1e-9 else np.zeros_like(similarity)
-    return MEANING_WEIGHT * meaning + (1 - MEANING_WEIGHT) * keyword

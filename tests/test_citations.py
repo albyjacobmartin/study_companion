@@ -5,8 +5,8 @@ from companion import citations
 from companion.search import Passage
 
 NOTES = [
-    Passage("lr.pdf", 3, 1, "GOTO table", "After a reduction the parser uses the GOTO table to find the next state. The item E → . E + T is in the closure.", 1.0),
-    Passage("evs.pdf", 7, 2, "BOD", "BOD measures the oxygen that microbes need to break down organic matter in water.", 0.8),
+    Passage("lr.pdf", 3, 1, "GOTO table", "After a reduction the parser uses the GOTO table to find the next state. The item E → . E + T is in the closure."),
+    Passage("evs.pdf", 7, 2, "BOD", "BOD measures the oxygen that microbes need to break down organic matter in water."),
 ]
 
 

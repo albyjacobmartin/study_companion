@@ -5,9 +5,7 @@
 import sys
 import time
 
-import streamlit  # noqa: F401  (checks that it is installed)
-
-from companion import config, nim, search
+from companion import config, nim
 from companion.pdf import read_pdf
 
 failed = False
@@ -38,8 +36,6 @@ def notes(path):
 main, backup = config.LLM_MODEL, config.LLM_BACKUP_MODEL
 check("main model   (NVIDIA_LLM_API_KEY)", lambda: answers(main, "LLM"))
 check("backup model (NVIDIA_BACKUP_API_KEY)", lambda: answers(backup, "BACKUP"), needed=False)
-# Not needed: without it the app searches by keywords.
-check("search model (NVIDIA_EMBED_API_KEY)", lambda: f"vector of {search.hosted.embed(['voltage'], 'query').shape[1]}", needed=False)
 for path in sys.argv[1:]:
     check(path, lambda: notes(path))
 sys.exit(failed)

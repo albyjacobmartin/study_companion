@@ -24,7 +24,7 @@ def load_env(path=ROOT / ".env"):
 load_env()
 
 # ---------------------------------------------------------------- where things are stored
-DATA_DIR = Path(os.getenv("COMPANION_DATA") or ROOT / "data")  # database and vectors
+DATA_DIR = Path(os.getenv("COMPANION_DATA") or ROOT / "data")  # the database
 PDF_DIR = ROOT / "static" / "notes"  # served by Streamlit, so a source can open at the right page
 
 # ---------------------------------------------------------------- models (NVIDIA NIM)
@@ -32,13 +32,9 @@ BASE_URL = os.getenv("NIM_BASE_URL", "https://integrate.api.nvidia.com/v1")
 # Chosen by trying them on 16 worked problems. The backup is from another maker, so one fault rarely hits both.
 LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
 LLM_BACKUP_MODEL = os.getenv("LLM_BACKUP_MODEL", "qwen/qwen4-35b-a3b")
-EMBED_MODEL = os.getenv("EMBED_MODEL", "nvidia/nemotron-3.5-embed-1b")
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.4"))
 LLM_TOP_P = float(os.getenv("LLM_TOP_P", "0.95"))
 LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "2500"))
-
-# "off" in .env does without it. Keyword search always works.
-USE_HOSTED_EMBEDDINGS = os.getenv("HOSTED_EMBEDDINGS", "on").lower() != "off"
 
 # ---------------------------------------------------------------- notes
 CHUNK_SIZE = 600  # characters

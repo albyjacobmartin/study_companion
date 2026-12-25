@@ -1,4 +1,4 @@
-"""NVIDIA NIM calls: chat, JSON replies and embeddings, with clear errors and a backup model.
+"""NVIDIA NIM calls: chat and JSON replies, with clear errors and a backup model.
 
 The free tier does go down: a model can answer "DEGRADED function cannot be invoked" (sent as HTTP 400)
 or simply hang. So every call has a short timeout, one retry, and the chat model has a stand-in.
@@ -27,7 +27,7 @@ class ModelError(Exception):
     """str(error) is written for the student. `detail` keeps the technical reason."""
 
     MESSAGES = {
-        "key": "The NVIDIA API key is missing or was rejected. Check NVIDIA_API_KEY in the .env file, then restart.",
+        "key": "The NVIDIA API key is missing or was rejected. Check NVIDIA_LLM_API_KEY in the .env file or the app's secrets, then restart.",
         "busy": "Too many requests in a short time (free-tier limit). Wait about a minute and try again.",
         "down": "NVIDIA's service is not responding right now. Your notes and progress are safe. Try again shortly.",
         "offline": "No connection to NVIDIA. Check your internet connection and try again.",
@@ -72,7 +72,7 @@ def classify(exc):
 
 
 def api_key(kind="LLM"):
-    """One key per model: NVIDIA_LLM_API_KEY, NVIDIA_BACKUP_API_KEY, NVIDIA_EMBED_API_KEY. NVIDIA_API_KEY fills any gap."""
+    """One key per model: NVIDIA_LLM_API_KEY and NVIDIA_BACKUP_API_KEY. NVIDIA_API_KEY fills any gap."""
     return os.getenv(f"NVIDIA_{kind}_API_KEY") or os.getenv("NVIDIA_API_KEY")
 
 
@@ -173,10 +173,6 @@ class Reply:
                     _resting[model] = time.time() + REST
         raise problem
 
-    @property
-    def used_backup(self):
-        return bool(self.model) and self.model != config.LLM_MODEL
-
 
 def chat(messages, **options):
     reply = Reply(messages, **options)
@@ -229,34 +225,3 @@ def chat_json(messages, check=None, **options):
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             problem = exc
     raise ModelError("reply", problem)
-
-
-# ---------------------------------------------------------------- embeddings
-_embed_shape = 0  # 0: with input_type, 1: without. Only moves on after a request that then succeeds.
-
-
-def _embed_once(batch, kind, timeout):
-    global _embed_shape
-    shapes = [{"input_type": kind, "truncate": "END"}, {"truncate": "END"}]
-    problem = None
-    for i in range(_embed_shape, len(shapes)):
-        try:
-            with _slot():
-                reply = client("EMBED").with_options(timeout=openai.Timeout(timeout, connect=5.0)).embeddings.create(
-                    model=config.EMBED_MODEL, input=batch, encoding_format="float", extra_body=shapes[i]
-                )
-            _embed_shape = i
-            return [d.embedding for d in sorted(reply.data, key=lambda d: d.index)]
-        except Exception as exc:
-            problem = classify(exc)
-            if problem.kind != "request":  # an outage is not a reason to change the request
-                break
-    raise problem
-
-
-def embed(texts, kind, timeout=20.0, batch=16):
-    """kind is 'passage' for notes and 'query' for questions. Raises ModelError."""
-    vectors = []
-    for i in range(0, len(texts), batch):
-        vectors += _embed_once(texts[i : i + batch], kind, timeout)
-    return vectors
