@@ -40,3 +40,23 @@ Out of scope, on purpose:
 - Day-one gates before any UI work. Freeze before the demo; record a backup run.
 - Key in .env; .env and chroma_db/ in .gitignore before the first commit.
 - Free tier is about 40 RPM (forum-reported, unverified); the design uses 2 calls per question.
+
+---
+
+# Changed on 2026-12-25, NOT yet confirmed by the user
+The user asked to improve the project without limits. These points differ from the decisions above. To go back, see git commit 2871e43.
+
+| Topic | Before | Now | Why |
+|---|---|---|---|
+| Learner profile | None | Mastery per topic, quiz results, flashcards, exam plan | The problem statement asks for a personalized companion |
+| Subjects | One per session, "Clear notes" | Several, stored on disk; notes managed on the Notes page | A refresh lost the chat |
+| Language model | lightning-30b | super-vl-120b, with qwen4-35b as automatic backup, one key each | More worked problems right (evals/RESULTS.md) |
+| Search | Hosted embeddings only | Keywords plus NVIDIA embeddings; keywords alone while those are down (user, 2026-12-25: only NVIDIA models, none on the computer) | The hosted embeddings did not respond in any test on 2026-12-25 |
+| Practice | Hint and answer hidden | Also takes the student's answer and marks it | Shows what the student knows |
+| Files | app.py, rag.py, prompts.py | app.py, companion/, views/, evals/, tests/ | The three files grew too large |
+| Storage | ChromaDB (`chroma_db/`) | ChromaDB for vectors, SQLite for the rest (`data/`) | `chroma_db/` is no longer used |
+| Network | Any computer on the network could open the app | Only with `APP_PASSWORD`, or only this computer | The notes are private |
+| Look | Streamlit's default | Notion style: cover, icon, page tree, tables (user, 2026-12-25) | The default looked plain |
+| Online | Not planned | For one user, on Streamlit Community Cloud, behind one password: `APP_PASSWORD`. Notes may be erased on restart (user, 2026-12-25) | The hackathon is over; this is now a personal tool |
+
+Unchanged: the four dependencies, free tier only, no "Load demo notes" button, key in `.env`.

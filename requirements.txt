@@ -1,3 +1,4 @@
-chromadb
-openai
-pypdf
+streamlit>=1.67
+chromadb>=1.5
+openai>=3.59
+pypdf>=7.1

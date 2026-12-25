@@ -1,81 +1,45 @@
-"""Day-one gates. Run from the project folder with the venv active:
+"""Quick check against the real services. Run it with your own notes:
 
-    python smoke_test.py                      # gates 1-3 and 5
-    python smoke_test.py notes1.pdf notes2.pdf  # plus gate 4 (PDF text check)
+    python smoke_test.py notes1.pdf notes2.pdf
 """
 import sys
 import time
 
-import rag
+import streamlit  # noqa: F401  (checks that it is installed)
+
+from companion import config, nim, search
+from companion.pdf import read_pdf
+
+failed = False
 
 
-def ok(msg):
-    print(f"  PASS  {msg}")
-
-
-def bad(msg):
-    print(f"  FAIL  {msg}")
-
-
-print("1. imports")
-try:
-    import chromadb, openai, pypdf, streamlit  # noqa: E401,F401
-
-    ok(f"streamlit {streamlit.__version__}, chromadb {chromadb.__version__}, "
-       f"openai {openai.__version__}, pypdf {pypdf.__version__}")
-except Exception as exc:
-    bad(repr(exc))
-    sys.exit(1)
-
-print("2. embeddings (passage vs query)")
-if not rag.has_key():
-    bad("API keys missing in .env (NVIDIA_EMBED_API_KEY and NVIDIA_LLM_API_KEY, or NVIDIA_API_KEY)")
-    sys.exit(1)
-try:
-    docs = [
-        "Ohm's law states that voltage equals current times resistance (V = I R).",
-        "Photosynthesis converts light energy into chemical energy in plants.",
-        "A binary search tree keeps smaller keys on the left and larger keys on the right.",
-    ]
-    vecs = rag.embed_texts(docs, "passage")
-    query = rag.embed_texts(["What does Ohm's law say?"], "query")[0]
-    sims = [sum(a * b for a, b in zip(query, v)) for v in vecs]
-    best = sims.index(max(sims))
-    (ok if best == 0 else bad)(f"top match is doc {best} (expected 0); scores {[round(s, 3) for s in sims]}")
-    ok(f"vector size {len(query)}; request shape used: passage={rag._variant['passage']}, query={rag._variant['query']}")
-except Exception as exc:
-    bad(repr(exc)[:400])
-
-print("3. LLM stream (thinking off)")
-try:
-    t0, first, text = time.time(), None, ""
-    for piece in rag.stream_chat([{"role": "user", "content": "Say hello in five words."}], max_tokens=200):
-        first = first or time.time() - t0
-        text += piece
-    if text.strip():
-        ok(f"first token in {first:.1f}s, reply: {text.strip()[:80]!r}")
-    else:
-        bad("empty reply (thinking may be using the token budget)")
-    print(f"        thinking_off accepted by endpoint: {rag.LLM_STATE['thinking_off']}")
-except Exception as exc:
-    bad(repr(exc)[:400])
-
-print("4. PDF text check")
-if len(sys.argv) == 1:
-    print("  (skipped: pass PDF paths as arguments)")
-for path in sys.argv[1:]:
+def check(name, test, needed=True):
+    global failed
+    start = time.time()
     try:
-        with open(path, "rb") as fh:
-            pages = rag.extract_pages(fh.read())
-        chunks = sum(len(rag.chunk_text(t)) for _, t in pages)
-        sample = pages[0][1][:150].replace("\n", " ") if pages else ""
-        (ok if pages else bad)(f"{path}: {len(pages)} pages with text, {chunks} chunks")
-        print(f"        page 1 starts: {sample!r}")
+        print(f"  PASS  {name}: {test()} ({time.time() - start:.1f} s)")
     except Exception as exc:
-        bad(f"{path}: {exc!r}")
+        failed = failed or needed
+        print(f"  {'FAIL' if needed else 'down'}  {name}: {exc}")
 
-print("5. Streamlit st.bottom (pinned mode selector)")
-import streamlit as st  # noqa: E402
 
-print(f"  st.bottom: {hasattr(st, 'bottom')}, st._bottom: {hasattr(st, '_bottom')} "
-      "(if both False the selector sits above the chat instead; that is fine)")
+def answers(model, kind):
+    config.LLM_MODEL, config.LLM_BACKUP_MODEL = (model, "") if kind == "LLM" else ("", model)
+    reply = nim.Reply([{"role": "user", "content": "Say hello in five words."}], max_tokens=50)
+    return f"{''.join(reply).strip()!r} from {model}"
+
+
+def notes(path):
+    with open(path, "rb") as file:
+        found = read_pdf(file.read(), path)
+    return f"{len(found.topics)} topics, {len(found.chunks)} passages, pages without text: {found.unreadable or 'none'}"
+
+
+main, backup = config.LLM_MODEL, config.LLM_BACKUP_MODEL
+check("main model   (NVIDIA_LLM_API_KEY)", lambda: answers(main, "LLM"))
+check("backup model (NVIDIA_BACKUP_API_KEY)", lambda: answers(backup, "BACKUP"), needed=False)
+# Not needed: without it the app searches by keywords.
+check("search model (NVIDIA_EMBED_API_KEY)", lambda: f"vector of {search.hosted.embed(['voltage'], 'query').shape[1]}", needed=False)
+for path in sys.argv[1:]:
+    check(path, lambda: notes(path))
+sys.exit(failed)

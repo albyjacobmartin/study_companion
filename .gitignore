@@ -1,5 +1,9 @@
 .env
+.streamlit/secrets.toml
 chroma_db/
 .venv/
 __pycache__/
 *.pyc
+.vscode/settings.json
+data/
+static/notes/

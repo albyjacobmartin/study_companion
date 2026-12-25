@@ -1,0 +1,53 @@
+# Notion's calm greys. Colour always means something:
+#   blue = you and your actions      yellow = from your notes      green, yellow, red = how well you know it
+[server]
+enableStaticServing = true   # lets a source open the PDF at the right page
+maxUploadSize = 50
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+font = "Inter, 'Nirmala UI', 'Segoe UI', system-ui, sans-serif"
+headingFont = "Inter, 'Nirmala UI', 'Segoe UI', system-ui, sans-serif"
+baseFontSize = 16
+baseRadius = "6px"
+buttonRadius = "6px"
+headingFontSizes = ["2.5rem", "1.5rem", "1.2rem", "1.05rem", "1rem", "1rem"]
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+showWidgetBorder = true
+linkUnderline = true
+
+[theme.light]
+primaryColor = "#1B73CE"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F7F6F3"
+textColor = "#37352F"
+borderColor = "#E6E5E2"
+linkColor = "#1B73CE"
+yellowTextColor = "#7D5A12"
+greenColor = "#3B7A57"
+redColor = "#C4443B"
+grayColor = "#6F6D68"
+
+[theme.light.sidebar]
+backgroundColor = "#F9F8F6"
+secondaryBackgroundColor = "#FFFFFF"
+
+[theme.dark]
+primaryColor = "#2A75C7"
+backgroundColor = "#191919"
+secondaryBackgroundColor = "#252525"
+textColor = "#E3E2E0"
+borderColor = "#373737"
+linkColor = "#6CB0F5"
+greenColor = "#6CC495"
+redColor = "#F08078"
+grayColor = "#A09F9B"
+
+[theme.dark.sidebar]
+backgroundColor = "#202020"
+secondaryBackgroundColor = "#2C2C2C"

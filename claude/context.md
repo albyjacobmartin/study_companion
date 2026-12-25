@@ -1,6 +1,6 @@
 # context.md - GenAI Hackathon (PS 06)
-Last updated: 2026-11-25, Task 2 (solution design and plan) complete and confirmed by the user.
-Status: Design decided. Nothing built, run or tested. Next: the user says "start implementation".
+Last updated: 2026-12-25.
+Status: Built and running. Several confirmed decisions were changed and wait for the user's confirmation (DECISIONS.md, last section).
 How to use: paste into a new chat or keep in the Project so Claude starts with the facts. Update only at milestones.
 
 ## 1. Working rules (user-stated)
@@ -138,3 +138,4 @@ Cut order if behind: (1) Sources snippets to file and page only; (2) one combine
 ## 12. Progress log
 - 2026-11-25: Task 1 done. Planning reset; context.md created.
 - 2026-11-25: Task 2 done: topics (a) to (i) decided one by one with the user; NIM IDs for embed-1b and lightning-30b verified; DECISIONS.md replaced; Project instructions replaced.
+- 2026-12-25: Built, tested and measured. Sections 6, 7 and 9 describe the first plan; the current state is in README.md, evals/RESULTS.md and the last section of DECISIONS.md (changes to be confirmed).
