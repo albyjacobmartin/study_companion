@@ -1,63 +1,39 @@
 # Study Companion
 
-A private study app for your own PDF notes. It answers questions and shows the page, sets and marks practice questions,
-writes flashcards, and plans what to study before the exam. Built with Streamlit and free NVIDIA models.
+## 7CS1018 Generative AI
 
-| Page | What it does |
-|---|---|
-| Today | What to study next, how well you know each topic, and a plan up to the exam |
-| Ask | Explanations, examples, practice questions and revision, with links to the pages |
-| Practice | A quiz on chosen topics, marked with reasons |
-| Flashcards | Cards from your notes that come back just before you would forget them |
-| Notes | Add and remove PDFs, set how explanations should sound, rename or delete the subject |
+During my 7th semester of B.Tech, the final assessment for the subject Generative AI (7CS1018) was conducted as a hackathon.
 
-## Run it on your computer
-You need Python 3.12 or newer and two free keys from [build.nvidia.com](https://build.nvidia.com).
+### Hackathon problem statement:
 
-```
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
-Create a file named `.env` next to `app.py`:
-```
-# nvidia/nemotron-3.5-super-vl-120b-a12b, the main model
-NVIDIA_LLM_API_KEY=nvapi-...
-# qwen/qwen4-35b-a3b, used when the main model fails
-NVIDIA_BACKUP_API_KEY=nvapi-...
-```
-Then start it, for this computer only:
-```
-streamlit run app.py --server.address localhost
-```
+Personalized AI Learning Companion for Engineering Students
 
-## Run it online
-1. On [share.streamlit.io](https://share.streamlit.io), choose "Create app", then this repository, `main` and `app.py`.
-2. In "Advanced settings", choose Python 3.13 and paste into "Secrets":
-   ```
-   APP_PASSWORD = "a long password"
-   NVIDIA_LLM_API_KEY = "nvapi-..."
-   NVIDIA_BACKUP_API_KEY = "nvapi-..."
-   ```
-3. Deploy. The app stays locked until `APP_PASSWORD` is set, and asks for it again after a page reload.
+Develop an intelligent learning assistant that analyzes a student's learning requirements and generates personalized explanations, examples, practice questions, and revision materials based on the prescribed syllabus. 
 
-## Good to know
-- **Your data** is stored in `data/` and `static/notes/`, never in git. Online, a restart erases it.
-- **NVIDIA** receives your questions and answers, and the parts of your notes that they are about.
-- **PDF links** work without the password, but each holds a 64-character code that cannot be guessed.
-- **Scanned pages** without text cannot be read. The app says which pages are affected.
-- **Check by hand:** step-by-step shift-reduce parsing tables are often wrong.
+RAG-based learning assistant with personalized content generation.
 
-## How an answer is made
-1. The PDF is split into topics by its headings, then into short passages (`companion/pdf.py`).
-2. Keyword search finds the best 8 passages (`companion/search.py`, `companion/rag.py`).
-3. The language model answers from them (`companion/nim.py`, `companion/prompts.py`).
-4. Code checks every citation. Whatever the notes do not back is labelled "Not from your notes" (`companion/citations.py`).
+### Solution
 
-Progress, card timing and the study plan are plain arithmetic, not AI (`companion/learner.py`). The pages are in `views/`.
+During the hackathon time period, I built a prototype using python, streamlit, API key's from NVIDIA NIM inside a RAG pipeline architecture with the help of Claude Opus 5.5 and Claude Sonnet 5.5.
 
-## Check that it works
-```
-python -m unittest                  # needs no key and no internet
-python smoke_test.py notes.pdf      # tries your keys and reads a PDF
-```
+After 1 month, I decided to update the project. After planning with Claude Opus 5.6, the final version of the project was completed.
+
+### The final version:
+
+The UI design is recreated from Notion and implemented using Python and Streamlit.
+
+There are 2 Large language models used in this, one is the main model (nvidia/nemotron-3.5-super-vl-120b-a12b) & a backup model (qwen/qwen4-35b-a3b). Both are hosted by NVIDIA, I used free endpoint API keys inside my projects.
+
+Using keyword search, the system finds relevant information from uploaded notes. The model then uses the information from notes to help the user learn about the topic. Other features includes:
+
+1. Creates a day-by-day plan up to exam day.
+2. A chat interface with 4 modes: Explanation, Examples, Practice and Revision.
+3. Practice section which includes quiz of multiple choice and long sentence with hints, marking and summary.
+4. Creates flashcards from choosen topics, brings them back on a schedule and exports them for Anki.
+5. Notes section for adding and removing notes for each subject, setting up user's level and interests, deleting a subject after use.
+6. Handling multiple subjects in seperate chat, and sections.
+7. Citation for each explanation from the notes.
+
+After the implementation, the project was hosted in Streamlit Cloud. Later it was tested and reviewed by my friends.
+
+After completion of implementation, deployement and user testing. The deployement was deleted and project was marked finished.
